@@ -11,6 +11,7 @@ CODEMONK is a local-first assistant for asking questions about uploaded CSV data
 | AI layer: any library; LangChain/LangGraph preferred | The application uses Google's GenAI Python SDK and Sentence Transformers. LangChain/LangGraph are not used; they are preferences in the supplied constraint table. |
 | LLM: any provider | Google Gemini is used for SQL generation and natural-language answers. Configure `GEMINI_API_KEY`; `GEMINI_MODEL` is optional. |
 | Web search: any API or tool | **Not implemented.** Document search only finds relevant passages in files uploaded by the user; it does not search the public web. |
+| Questions across related tables | SQL generation receives discovered relationship paths and instructions for multi-hop joins, complete outputs, exact identifiers, and avoiding aggregation fan-out. Regression tests cover discovered joins and multi-hop execution; LLM answers and inferred links still need dataset-specific verification. |
 | Persistent storage | SQLite stores uploaded-table metadata, conversations, documents, and document chunks. CSV and original document files are stored under `backend/uploads` by default. These files persist across backend restarts when kept at the configured paths. |
 
 Overall, the project meets the listed technology choices, but it does not meet a requirement for public-web search until a web search provider/tool is added.
@@ -20,6 +21,7 @@ Overall, the project meets the listed technology choices, but it does not meet a
 - Unified chat can answer using uploaded data, uploaded documents, or both.
 - Focused chat modes support database questions and document questions. Document questions can target one document or search all uploaded documents.
 - CSV uploads become queryable SQLite tables. Schema inspection, relationship discovery, and data-integrity checks are available in the data workspace.
+- Questions can combine fields across related uploaded tables using discovered join paths. SQL generation is instructed to include every requested field, honor exact identifiers, and avoid aggregation fan-out; inferred links and generated answers still need dataset-specific verification.
 - AI-generated SQL is parsed and restricted to uploaded tables and read-only operations. Queries have a 5-second execution deadline and a 2,000-row response limit.
 - Document ingestion supports PDF, DOCX, and TXT files up to 20 MB each. Text is split into passages and embedded with the `all-MiniLM-L6-v2` Sentence Transformers model. Answers include source citations when available.
 - Requested charts are built from SQL result rows. The frontend renders bar, line, pie, and scatter charts.
