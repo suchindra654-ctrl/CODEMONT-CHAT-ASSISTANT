@@ -18,7 +18,7 @@ export default function ChartPanel({ chart }) {
     <div className="chart-canvas"><ResponsiveContainer width="100%" height="100%">
       {chart.type === 'bar' ? <BarChart data={rows}>{common}<Bar dataKey="value" name={chart.y_label || chart.y_column} fill="#2b6d59" radius={[5, 5, 0, 0]} /></BarChart>
         : chart.type === 'line' ? <LineChart data={rows}>{common}<Line type="monotone" dataKey="value" name={chart.y_label || chart.y_column} stroke="#2b6d59" strokeWidth={3} dot={{ r: 3 }} /></LineChart>
-          : chart.type === 'pie' ? <PieChart><Tooltip /><Legend /><Pie data={rows} dataKey="value" nameKey="label" outerRadius="72%" innerRadius="45%" paddingAngle={2}>{rows.map((_, index) => <Cell key={index} fill={COLORS[index % COLORS.length]} />)}</Pie></PieChart>
+          : chart.type === 'pie' ? <PieChart><Tooltip /><Legend /><Pie data={rows} dataKey="value" nameKey="label" outerRadius="72%" innerRadius={0} paddingAngle={0} stroke="#f5f7f4" strokeWidth={1}>{rows.map((_, index) => <Cell key={index} fill={COLORS[index % COLORS.length]} />)}</Pie></PieChart>
             : chart.type === 'scatter' ? <ScatterChart><CartesianGrid stroke="#e9eeea" /><XAxis type="number" dataKey="x" name={chart.x_label || chart.x_column} tick={{ fill: '#75827b', fontSize: 11 }} /><YAxis type="number" dataKey="y" name={chart.y_label || chart.y_column} tick={{ fill: '#75827b', fontSize: 11 }} /><Tooltip cursor={{ strokeDasharray: '3 3' }} /><Scatter data={rows} fill="#2b6d59" /></ScatterChart> : <div />}
     </ResponsiveContainer></div>
   </section>
