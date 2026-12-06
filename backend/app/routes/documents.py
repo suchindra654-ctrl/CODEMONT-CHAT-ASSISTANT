@@ -33,6 +33,17 @@ router = APIRouter(
 ALLOWED_EXTENSIONS = {".pdf", ".docx", ".txt"}
 
 
+def _document_source_path(stored_filename: str) -> Path:
+    document_dir = (Path(settings.UPLOAD_DIR) / "documents").resolve()
+    filename = Path(stored_filename or "")
+    if not filename.name or filename.name != stored_filename:
+        raise HTTPException(status_code=500, detail="Stored document path is invalid.")
+    source_path = (document_dir / filename.name).resolve()
+    if source_path.parent != document_dir:
+        raise HTTPException(status_code=500, detail="Stored document path is invalid.")
+    return source_path
+
+
 def extract_document_metadata(filename, sections):
     """Extract document date and version from filename and content."""
 
@@ -297,9 +308,37 @@ def list_documents(db: Session = Depends(get_db)):
                 else None
             ),
             "status": document.status,
+            "source_available": _document_source_path(document.stored_filename).is_file(),
         }
         for document in documents
     ]
+
+
+@router.delete("/{document_id}/source")
+def remove_document_source_file(
+    document_id: int,
+    db: Session = Depends(get_db),
+):
+    """Remove only the original document; keep its searchable chunks and metadata."""
+    record = db.query(Document).filter_by(id=document_id).first()
+    if not record:
+        raise HTTPException(status_code=404, detail="Document not found.")
+
+    source_path = _document_source_path(record.stored_filename)
+    if source_path.exists() and not source_path.is_file():
+        raise HTTPException(status_code=409, detail="The stored document path is not a file.")
+    try:
+        source_path.unlink(missing_ok=True)
+    except OSError as error:
+        logger.exception("Could not remove original document file id=%s", document_id)
+        raise HTTPException(status_code=500, detail="Could not remove the original document file.") from error
+
+    return {
+        "message": "Original document file removed. Indexed content and metadata were retained.",
+        "document_id": record.id,
+        "source_available": False,
+        "content_retained": True,
+    }
 
 
 @router.get("/{document_id}")
@@ -335,4 +374,5 @@ def get_document(
         "status": document.status,
         "chunk_count": chunk_count,
         "uploaded_at": document.uploaded_at,
+        "source_available": _document_source_path(document.stored_filename).is_file(),
     }

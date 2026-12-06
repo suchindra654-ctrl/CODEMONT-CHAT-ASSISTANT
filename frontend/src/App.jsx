@@ -213,6 +213,30 @@ function App() {
     }
   }
 
+  async function removeSourceFile(kind, item) {
+    const name = item.filename || 'this file'
+    const retainedContent = kind === 'csv'
+      ? 'Its imported SQLite table and queryable data will remain available.'
+      : 'Its indexed passages and searchable document content will remain available.'
+    if (!window.confirm(`Remove the original file “${name}” from storage? ${retainedContent}`)) return
+
+    const action = `remove-${kind}-${item.id}`
+    setBusyAction(action)
+    try {
+      const path = kind === 'csv'
+        ? `/upload/files/${item.id}/source`
+        : `/documents/${item.id}/source`
+      await remove(path)
+      await refreshDocuments()
+      if (kind === 'csv') get('/schema/').then(setSchema).catch(() => {})
+      if (kind === 'documents' && activeDocument?.id === item.id) {
+        setActiveDocument((current) => current ? { ...current, source_available: false } : current)
+      }
+      setToast(`Original file removed. ${kind === 'csv' ? 'Imported table data' : 'Indexed document content'} retained.`)
+    } catch (error) { setToast(errorText(error)) }
+    finally { setBusyAction('') }
+  }
+
   async function loadDocument(id) {
     try { setActiveDocument(await get(`/documents/${id}`)) }
     catch (error) { setToast(errorText(error)) }
@@ -283,8 +307,8 @@ function App() {
             ].map(({ icon: Icon, title, text }) => <button className="prompt-card" key={title} onClick={() => setPrompt(text)}><span className="prompt-icon"><Icon size={16} /></span><b>{title}</b><span>{text}</span><ArrowRight className="prompt-arrow" size={15} /></button>)}</div></div> : <div className="message-stack">{messages.map((message) => <article key={message.id} className={`message ${message.role === 'user' ? 'user-message' : 'assistant-message'}`}><div className={`message-avatar ${message.role}`}>{message.role === 'user' ? 'Y' : <Sparkles size={15} />}</div><div className="message-body"><div className="message-meta"><b>{message.role === 'user' ? 'You' : 'CODEMONK'}</b><span>{formatDate(message.createdAt)}</span></div><div className="message-copy">{message.content}</div>{message.role === 'assistant' && <MessageMeta message={message} />}</div></article>)}{sending && <div className="typing"><span /><span /><span /> Working with your data…</div>}<div ref={endRef} /></div>}
           </div><div className="composer-wrap"><div className="mode-row"><span className="mode-label">ASK MODE</span><div className="mode-switch">{[{ id: 'unified', label: 'Everything' }, { id: 'data', label: 'Data' }, { id: 'documents', label: 'Documents' }].map((item) => <button key={item.id} className={mode === item.id ? 'mode active' : 'mode'} onClick={() => setMode(item.id)}>{item.label}</button>)}</div>{mode === 'documents' && <select className="doc-select" value={selectedDocument} onChange={(event) => setSelectedDocument(event.target.value)}><option value="">All documents</option>{documents.map((doc) => <option value={doc.id} key={doc.id}>{doc.filename}</option>)}</select>}</div><div className="composer"><textarea ref={textareaRef} value={draft} onChange={(event) => setDraft(event.target.value.slice(0, 2000))} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); sendMessage() } }} placeholder={mode === 'documents' ? 'Ask a question about your documents…' : mode === 'data' ? 'Ask a question about your uploaded tables…' : 'Ask anything about your data or documents…'} maxLength={2000} rows={2} /><div className="composer-footer"><div className="composer-hint"><span><Zap size={13} /> Grounded in your sources</span><span>{draft.length}/2000</span></div><button className="send-button" disabled={sending || draft.trim().length < 3} onClick={() => sendMessage()} aria-label="Send message">{sending ? <LoaderCircle className="spin" size={17} /> : <Send size={17} />}</button></div></div><p className="composer-note">Enter to send · Shift + Enter for a new line · Ask for a chart to visualize results</p></div></section>
         </>}
-        {section === 'data' && <DataWorkspace schema={schema} integrity={integrity} relationships={relationships} csvFiles={csvFiles} loading={loading} busyAction={busyAction} csvInputRef={csvInputRef} uploadFiles={uploadFiles} loadSchema={loadSchema} runIntegrity={runIntegrity} discoverRelationships={discoverRelationships} />}
-        {section === 'documents' && <DocumentsWorkspace documents={documents} activeDocument={activeDocument} setActiveDocument={setActiveDocument} loadDocument={loadDocument} docInputRef={docInputRef} uploadFiles={uploadFiles} busyAction={busyAction} openDocumentChat={openDocumentChat} />}
+        {section === 'data' && <DataWorkspace schema={schema} integrity={integrity} relationships={relationships} csvFiles={csvFiles} loading={loading} busyAction={busyAction} csvInputRef={csvInputRef} uploadFiles={uploadFiles} removeSourceFile={removeSourceFile} loadSchema={loadSchema} runIntegrity={runIntegrity} discoverRelationships={discoverRelationships} />}
+        {section === 'documents' && <DocumentsWorkspace documents={documents} activeDocument={activeDocument} setActiveDocument={setActiveDocument} loadDocument={loadDocument} docInputRef={docInputRef} uploadFiles={uploadFiles} removeSourceFile={removeSourceFile} busyAction={busyAction} openDocumentChat={openDocumentChat} />}
         {section === 'analytics' && <AnalyticsWorkspace analytics={analytics} busyAction={busyAction} runAnalytics={runAnalytics} year={year} setYear={setYear} storeId={storeId} setStoreId={setStoreId} />}
       </div>
       {toast && <div className="toast" role="status"><span>{toast}</span><button className="icon-btn tiny muted" onClick={() => setToast('')} aria-label="Dismiss notification"><X size={14} /></button></div>}

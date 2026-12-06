@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import APIRouter, UploadFile, File, Depends
+from fastapi import APIRouter, UploadFile, File, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.database.connection import get_db, engine
@@ -21,6 +21,17 @@ router = APIRouter(
 )
 
 ALLOWED_EXTENSIONS = {".csv"}
+
+
+def _csv_source_path(stored_filename: str) -> Path:
+    upload_dir = Path(settings.UPLOAD_DIR).resolve()
+    filename = Path(stored_filename or "")
+    if not filename.name or filename.name != stored_filename:
+        raise HTTPException(status_code=500, detail="Stored CSV path is invalid.")
+    source_path = (upload_dir / filename.name).resolve()
+    if source_path.parent != upload_dir:
+        raise HTTPException(status_code=500, detail="Stored CSV path is invalid.")
+    return source_path
 
 
 def remove_database_table(table_name: str):
@@ -224,7 +235,36 @@ def get_uploaded_files(
             "table_name": file.table_name,
             "rows": file.row_count,
             "columns": file.column_count,
-            "status": file.status
+            "status": file.status,
+            "source_available": _csv_source_path(file.stored_filename).is_file(),
         }
         for file in files
     ]
+
+
+@router.delete("/files/{file_id}/source")
+def remove_csv_source_file(
+    file_id: int,
+    db: Session = Depends(get_db),
+):
+    """Remove only the original CSV; keep its imported SQLite table and metadata."""
+    record = db.query(UploadedFile).filter_by(id=file_id).first()
+    if not record:
+        raise HTTPException(status_code=404, detail="Uploaded CSV not found.")
+
+    source_path = _csv_source_path(record.stored_filename)
+    if source_path.exists() and not source_path.is_file():
+        raise HTTPException(status_code=409, detail="The stored CSV path is not a file.")
+    try:
+        source_path.unlink(missing_ok=True)
+    except OSError as error:
+        logger.exception("Could not remove original CSV file id=%s", file_id)
+        raise HTTPException(status_code=500, detail="Could not remove the original CSV file.") from error
+
+    return {
+        "message": "Original CSV file removed. Imported table data was retained.",
+        "file_id": record.id,
+        "table_name": record.table_name,
+        "source_available": False,
+        "data_retained": True,
+    }

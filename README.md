@@ -24,7 +24,7 @@ Overall, the project meets the listed technology choices, but it does not meet a
 - Document ingestion supports PDF, DOCX, and TXT files up to 20 MB each. Text is split into passages and embedded with the `all-MiniLM-L6-v2` Sentence Transformers model. Answers include source citations when available.
 - Requested charts are built from SQL result rows. The frontend renders bar, line, pie, and scatter charts.
 - Fixed read-only business analytics include store revenue, top customers, return analysis, refunds by region, and a customer-segment report.
-- Conversations can be reopened, deleted, and exported as PDF. The PDF includes messages, citations, and chart data points.
+- Conversations can be reopened, deleted, and exported as PDF. Uploaded CSV and document originals can be removed while their imported SQLite tables or indexed passages remain available.
 
 ## Architecture
 
