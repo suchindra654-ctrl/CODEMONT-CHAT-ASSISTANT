@@ -1,0 +1,39 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+*.pem
+*.key
+
+# Persistent user data: keep databases, uploads, and local test datasets private
+/backend/voltkart.db
+/backend/voltkart.db-*
+/backend/uploads/
+/backend/test_data/
+
+# Local test artifacts
+/invalid_document.pdf
+/large_test.txt
+
+# Python environments, caches, and test output
+**/venv/
+**/.venv/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+
+# Node dependencies and build output
+**/node_modules/
+/frontend/dist/
+/frontend/.vite/
+
+# Operating system and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

@@ -1,0 +1,4 @@
+#root { min-height: 100vh; }
+html { min-width: 320px; }
+body { margin: 0; min-width: 320px; min-height: 100vh; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid #77a384; outline-offset: 2px; }

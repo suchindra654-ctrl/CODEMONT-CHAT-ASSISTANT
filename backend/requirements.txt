@@ -1,0 +1,14 @@
+
+fastapi
+uvicorn[standard]
+python-multipart
+pandas
+sqlalchemy
+pydantic
+pydantic-settings
+python-dotenv
+google-genai
+sqlglot
+pypdf
+python-docx
+sentence-transformers
