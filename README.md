@@ -156,7 +156,7 @@ These capabilities go beyond the basic framework/provider/storage constraints:
 - SQL safety controls, query deadlines, and row caps.
 - Four chart types and a frontend renderer for generated chart data.
 - Fixed business analytics reports.
-- Conversation history and PDF export with citations and chart point summaries.
+- Conversation history and PDF export with paginated message cards, citations, vector charts, chart data tables, and SQL evidence.
 - Document metadata extraction and source citations.
 
 ## Known limitations and next improvements
@@ -166,7 +166,7 @@ These capabilities go beyond the basic framework/provider/storage constraints:
 - Relationship discovery is inferred from uploaded data, can be uncertain, and is limited to a 10-second scan window. It may not identify every valid relationship in large datasets.
 - SQL execution stops after 5 seconds and returns at most 2,000 rows. Some legitimate large analyses may need query optimization or configurable limits.
 - SQLite and upload paths are local by default and relative to the backend working directory. Configure durable paths and back them up for deployments; SQLite is intended for a single-instance local deployment, not concurrent multi-host scale.
-- The PDF exporter uses a built-in Helvetica/WinAnsi font; characters outside that encoding may be replaced. It includes chart points as text rather than embedding the rendered chart image.
+- The PDF exporter uses built-in Helvetica/WinAnsi fonts, so characters outside that encoding may be replaced. Embedded charts are vector drawings with a limited number of plotted points; their accompanying table preserves additional points up to the export cap.
 - The frontend has no authentication or user-level access control. Keep the development server private; add authentication and authorization before exposing it to multiple users or the public internet.
 - Web search, model choice, upload limits, and storage paths are not configurable from the UI.
 

@@ -35,7 +35,25 @@ class ChatExportAndChartTests(unittest.TestCase):
         self.assertIn("Quarterly sales", text)
         self.assertIn("Sales increased this quarter.", text)
         self.assertIn("Sales by region", text)
-        self.assertIn("North: 12.5", text)
+        self.assertIn("North", text)
+        self.assertIn("12.50", text)
+
+    def test_export_repeats_page_header_and_footer(self):
+        conversation = SimpleNamespace(id=43, title="Long conversation", created_at=None)
+        message = SimpleNamespace(
+            role="assistant",
+            content="This paragraph verifies readable pagination. " * 900,
+            created_at=None,
+            metadata_json=None,
+        )
+
+        reader = PdfReader(BytesIO(create_conversation_pdf(conversation, [message])))
+
+        self.assertGreater(len(reader.pages), 1)
+        for page_number, page in enumerate(reader.pages, start=1):
+            text = page.extract_text() or ""
+            self.assertIn("CODEMONK", text)
+            self.assertIn(f"Page {page_number}", text)
 
     def test_export_endpoint_returns_a_pdf_attachment(self):
         conversation = SimpleNamespace(

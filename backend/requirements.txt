@@ -12,3 +12,4 @@ sqlglot
 pypdf
 python-docx
 sentence-transformers
+reportlab
