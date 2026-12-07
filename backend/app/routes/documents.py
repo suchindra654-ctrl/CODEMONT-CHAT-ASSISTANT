@@ -314,30 +314,40 @@ def list_documents(db: Session = Depends(get_db)):
     ]
 
 
-@router.delete("/{document_id}/source")
-def remove_document_source_file(
+@router.delete("/{document_id}")
+def delete_document(
     document_id: int,
     db: Session = Depends(get_db),
 ):
-    """Remove only the original document; keep its searchable chunks and metadata."""
+    """Remove the original document, indexed chunks, and metadata."""
     record = db.query(Document).filter_by(id=document_id).first()
     if not record:
         raise HTTPException(status_code=404, detail="Document not found.")
 
     source_path = _document_source_path(record.stored_filename)
-    if source_path.exists() and not source_path.is_file():
-        raise HTTPException(status_code=409, detail="The stored document path is not a file.")
     try:
-        source_path.unlink(missing_ok=True)
-    except OSError as error:
-        logger.exception("Could not remove original document file id=%s", document_id)
-        raise HTTPException(status_code=500, detail="Could not remove the original document file.") from error
+        db.query(DocumentChunk).filter_by(document_id=document_id).delete(
+            synchronize_session=False
+        )
+        db.delete(record)
+        db.commit()
+    except Exception as error:
+        db.rollback()
+        logger.exception("Could not delete document id=%s", document_id)
+        raise HTTPException(status_code=500, detail="Could not remove the document and its indexed content.") from error
+
+    try:
+        if source_path.exists() and not source_path.is_file():
+            logger.warning("Stored document path is not a file: %s", source_path)
+        else:
+            source_path.unlink(missing_ok=True)
+    except OSError:
+        logger.exception("Document data deleted but source cleanup failed, id=%s", document_id)
 
     return {
-        "message": "Original document file removed. Indexed content and metadata were retained.",
-        "document_id": record.id,
-        "source_available": False,
-        "content_retained": True,
+        "message": "Document and its indexed content were removed.",
+        "document_id": document_id,
+        "content_retained": False,
     }
 
 

@@ -254,24 +254,30 @@ function App() {
 
   async function removeSourceFile(kind, item) {
     const name = item.filename || 'this file'
-    const retainedContent = kind === 'csv'
-      ? 'Its imported SQLite table and queryable data will remain available.'
-      : 'Its indexed passages and searchable document content will remain available.'
-    if (!window.confirm(`Remove the original file “${name}” from storage? ${retainedContent}`)) return
+    const removedContent = kind === 'csv'
+      ? 'Its database table and uploaded file will also be deleted.'
+      : 'Its indexed passages and uploaded file will also be deleted.'
+    if (!window.confirm(`Permanently remove “${name}” from this workspace? ${removedContent}`)) return
 
     const action = `remove-${kind}-${item.id}`
     setBusyAction(action)
     try {
       const path = kind === 'csv'
-        ? `/upload/files/${item.id}/source`
-        : `/documents/${item.id}/source`
+        ? `/upload/files/${item.id}`
+        : `/documents/${item.id}`
       await remove(path)
       await refreshDocuments()
-      if (kind === 'csv') get('/schema/').then(setSchema).catch(() => {})
-      if (kind === 'documents' && activeDocument?.id === item.id) {
-        setActiveDocument((current) => current ? { ...current, source_available: false } : current)
+      if (kind === 'csv') {
+        setSchema(await get('/schema/'))
+        setRelationships(null)
       }
-      setToast(`Original file removed. ${kind === 'csv' ? 'Imported table data' : 'Indexed document content'} retained.`)
+      if (kind === 'documents' && activeDocument?.id === item.id) {
+        setActiveDocument(null)
+      }
+      if (kind === 'documents' && selectedDocument === String(item.id)) {
+        setSelectedDocument('')
+      }
+      setToast(`${kind === 'csv' ? 'Dataset' : 'Document'} and its stored content removed`)
     } catch (error) { setToast(errorText(error)) }
     finally { setBusyAction('') }
   }

@@ -5,12 +5,14 @@ from pathlib import Path
 from uuid import uuid4
 
 from fastapi import APIRouter, UploadFile, File, Depends, HTTPException
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.database.connection import get_db, engine
 from app.database.models import UploadedFile
 from app.ingestion.csv_processor import process_csv
 from app.core.config import settings
+from app.table_engine.query_executor import quote_identifier
 
 
 logger = logging.getLogger(__name__)
@@ -242,29 +244,44 @@ def get_uploaded_files(
     ]
 
 
-@router.delete("/files/{file_id}/source")
-def remove_csv_source_file(
+@router.delete("/files/{file_id}")
+def delete_csv_upload(
     file_id: int,
     db: Session = Depends(get_db),
 ):
-    """Remove only the original CSV; keep its imported SQLite table and metadata."""
+    """Remove the original CSV, its imported table, and upload metadata."""
     record = db.query(UploadedFile).filter_by(id=file_id).first()
     if not record:
         raise HTTPException(status_code=404, detail="Uploaded CSV not found.")
 
     source_path = _csv_source_path(record.stored_filename)
-    if source_path.exists() and not source_path.is_file():
-        raise HTTPException(status_code=409, detail="The stored CSV path is not a file.")
+    table_name = record.table_name
+    shared_table = (
+        db.query(UploadedFile.id)
+        .filter(UploadedFile.table_name == table_name, UploadedFile.id != file_id)
+        .first()
+    )
     try:
-        source_path.unlink(missing_ok=True)
-    except OSError as error:
-        logger.exception("Could not remove original CSV file id=%s", file_id)
-        raise HTTPException(status_code=500, detail="Could not remove the original CSV file.") from error
+        if not shared_table:
+            db.execute(text(f"DROP TABLE IF EXISTS {quote_identifier(table_name)}"))
+        db.delete(record)
+        db.commit()
+    except Exception as error:
+        db.rollback()
+        logger.exception("Could not delete CSV upload id=%s", file_id)
+        raise HTTPException(status_code=500, detail="Could not remove the CSV dataset.") from error
+
+    try:
+        if source_path.exists() and not source_path.is_file():
+            logger.warning("Stored CSV path is not a file: %s", source_path)
+        else:
+            source_path.unlink(missing_ok=True)
+    except OSError:
+        logger.exception("Dataset deleted but original CSV cleanup failed, id=%s", file_id)
 
     return {
-        "message": "Original CSV file removed. Imported table data was retained.",
-        "file_id": record.id,
-        "table_name": record.table_name,
-        "source_available": False,
-        "data_retained": True,
+        "message": "CSV file and its imported dataset were removed.",
+        "file_id": file_id,
+        "table_name": table_name,
+        "data_retained": False,
     }
