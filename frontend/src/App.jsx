@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Activity, ArrowDownToLine, ArrowRight, BarChart3, BookOpen,
+  Activity, ArrowDownToLine, ArrowRight, BarChart3, BookOpen, Check,
   ChevronRight, CircleHelp, Database, Files, LayoutDashboard, LoaderCircle,
-  MessageCircle, MessageSquarePlus, MoreHorizontal, Plus, Search, Send,
+  MessageCircle, MessageSquarePlus, MoreHorizontal, Pencil, Plus, Search, Send,
   ShieldCheck, Sparkles, Table2, Trash2, X, Zap,
 } from 'lucide-react'
 import { get, post, remove, request } from './api'
@@ -56,6 +56,8 @@ function App() {
   const [toast, setToast] = useState('')
   const [apiStatus, setApiStatus] = useState('checking')
   const [searchText, setSearchText] = useState('')
+  const [renamingId, setRenamingId] = useState(null)
+  const [renameDraft, setRenameDraft] = useState('')
   const [activeDocument, setActiveDocument] = useState(null)
   const [mobileSidebar, setMobileSidebar] = useState(false)
   const endRef = useRef(null)
@@ -112,6 +114,43 @@ function App() {
       setSection('chat')
       requestAnimationFrame(() => textareaRef.current?.focus())
     } catch (error) { setToast(errorText(error)) }
+  }
+
+  function beginRename(item) {
+    setRenamingId(item.id)
+    setRenameDraft(item.title || 'New conversation')
+  }
+
+  function cancelRename() {
+    setRenamingId(null)
+    setRenameDraft('')
+  }
+
+  async function saveConversationTitle(event, item) {
+    event.preventDefault()
+    const title = renameDraft.trim()
+    if (!title) {
+      setToast('Enter a name for this conversation')
+      return
+    }
+
+    const action = `rename-${item.id}`
+    setBusyAction(action)
+    try {
+      const result = await request(`/conversations/${item.id}`, {
+        method: 'PATCH',
+        body: { title },
+      })
+      const updated = result.conversation
+      setConversations((items) => [updated, ...items.filter((conversation) => conversation.id !== item.id)])
+      setRenamingId(null)
+      setRenameDraft('')
+      setToast('Conversation renamed')
+    } catch (error) {
+      setToast(errorText(error))
+    } finally {
+      setBusyAction('')
+    }
   }
 
   async function persistMessage(conversationId, role, content, meta = {}) {
@@ -290,7 +329,7 @@ function App() {
       <nav className="main-nav">{NAV.map(({ id, label, icon: Icon }) => <button key={id} className={section === id ? 'nav-item active' : 'nav-item'} onClick={() => setSection(id)}><Icon size={17} strokeWidth={1.8} />{label}{id === 'data' && csvFiles.length > 0 && <small>{csvFiles.length}</small>}</button>)}</nav>
       <div className="conversation-head"><span className="nav-label">RECENT CHATS</span><button className="icon-btn tiny" onClick={() => refreshConversations().catch((error) => setToast(errorText(error)))} aria-label="Refresh conversations"><Activity size={14} /></button></div>
       <label className="conversation-search"><Search size={14} /><input aria-label="Search conversations" placeholder="Find a chat" value={searchText} onChange={(event) => setSearchText(event.target.value)} /></label>
-      <div className="conversation-list">{filteredConversations.slice(0, 12).map((item) => <div className={`conversation-row ${item.id === activeId ? 'selected' : ''}`} key={item.id}><button className="conversation-link" onClick={() => openConversation(item.id)} title={item.title}><MessageCircle size={14} /><span>{item.title || 'New conversation'}</span></button><button className="icon-btn tiny delete-chat" onClick={() => deleteConversation(item)} aria-label={`Delete ${item.title}`}><Trash2 size={13} /></button></div>)}{filteredConversations.length === 0 && <p className="empty-side">No conversations yet</p>}</div>
+      <div className="conversation-list">{filteredConversations.slice(0, 12).map((item) => <div className={`conversation-row ${item.id === activeId ? 'selected' : ''}`} key={item.id}>{renamingId === item.id ? <form className="conversation-rename" onSubmit={(event) => saveConversationTitle(event, item)}><input autoFocus aria-label={`Name for ${item.title || 'conversation'}`} value={renameDraft} maxLength={255} onChange={(event) => setRenameDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Escape') cancelRename() }} /><button className="icon-btn tiny rename-save" type="submit" title="Save name" aria-label="Save conversation name" disabled={busyAction === `rename-${item.id}`}><Check size={14} /></button><button className="icon-btn tiny rename-cancel" type="button" onClick={cancelRename} title="Cancel rename" aria-label="Cancel rename"><X size={14} /></button></form> : <><button className="conversation-link" onClick={() => openConversation(item.id)} title={item.title}><MessageCircle size={14} /><span>{item.title || 'New conversation'}</span></button><button className="icon-btn tiny rename-chat" onClick={() => beginRename(item)} aria-label={`Rename ${item.title || 'conversation'}`} title="Rename conversation"><Pencil size={13} /></button><button className="icon-btn tiny delete-chat" onClick={() => deleteConversation(item)} aria-label={`Delete ${item.title || 'conversation'}`}><Trash2 size={13} /></button></>}</div>)}{filteredConversations.length === 0 && <p className="empty-side">No conversations yet</p>}</div>
       <div className="sidebar-bottom"><div className={`connection ${apiStatus}`}><span className="status-dot" /><span>{apiStatus === 'online' ? 'Backend connected' : apiStatus === 'offline' ? 'Backend unavailable' : 'Checking connection'}</span></div><div className="profile"><div className="avatar">CM</div><div><b>Workspace</b><span>Local assistant</span></div><MoreHorizontal size={18} /></div></div>
     </aside>
 

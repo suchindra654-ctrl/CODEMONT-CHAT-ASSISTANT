@@ -26,6 +26,10 @@ class ConversationCreate(BaseModel):
     title: str = Field(default="New Chat", min_length=1, max_length=255)
 
 
+class ConversationUpdate(BaseModel):
+    title: str = Field(min_length=1, max_length=255)
+
+
 class MessageCreate(BaseModel):
     role: str = Field(pattern="^(user|assistant)$")
     content: str = Field(min_length=1)
@@ -73,6 +77,47 @@ def list_conversations(db: Session = Depends(get_db)):
             }
             for item in conversations
         ]
+    }
+
+
+@router.patch("/{conversation_id}")
+def rename_conversation(
+    conversation_id: int,
+    request: ConversationUpdate,
+    db: Session = Depends(get_db)
+):
+    title = request.title.strip()
+    if not title:
+        raise HTTPException(
+            status_code=422,
+            detail="Conversation name cannot be blank."
+        )
+
+    conversation = (
+        db.query(Conversation)
+        .filter(Conversation.id == conversation_id)
+        .first()
+    )
+
+    if not conversation:
+        raise HTTPException(
+            status_code=404,
+            detail="Conversation not found"
+        )
+
+    conversation.title = title
+    conversation.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    db.refresh(conversation)
+
+    return {
+        "message": "Conversation renamed successfully",
+        "conversation": {
+            "id": conversation.id,
+            "title": conversation.title,
+            "created_at": conversation.created_at,
+            "updated_at": conversation.updated_at
+        }
     }
 
 
